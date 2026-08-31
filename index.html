@@ -1,0 +1,1409 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Luna 3D Interactiva</title>
+    
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><circle cx=%2250%22 cy=%2250%22 r=%2240%22 fill=%22%23FF0000%22/></svg>">
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@300;400;600;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-deep: #000000;
+            --primary: #FF0000;
+            --secondary: #00FFFF;
+            --glass: rgba(0, 0, 0, 0.3);
+            --glass-border: rgba(255, 0, 0, 0.3);
+            --blur: blur(15px);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+        
+        body { 
+            background-color: var(--bg-deep);
+            color: #FFFFFF;
+            font-family: 'Albert Sans', sans-serif;
+            height: 100vh;
+            overflow: hidden; 
+            display: flex;
+        }
+
+        a { text-decoration: none; color: inherit; cursor: pointer; }
+
+        #canvas-container {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 1;
+            background: radial-gradient(circle at 60% center, #111 0%, #000000 80%);
+        }
+
+        .ui-layer {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 10; pointer-events: none;
+            display: flex;
+        }
+
+        /* SIDEBAR */
+        .sidebar {
+            width: 400px;
+            height: 100%;
+            background: var(--glass);
+            backdrop-filter: var(--blur);
+            -webkit-backdrop-filter: var(--blur);
+            border-right: 1px solid var(--glass-border);
+            display: flex;
+            flex-direction: column;
+            padding: 30px;
+            pointer-events: auto;
+            overflow-y: auto;
+            text-shadow: 0 2px 5px rgba(0,0,0,1);
+            z-index: 20;
+            position: relative;
+            transition: width 0.35s ease, padding 0.35s ease, background 0.35s ease;
+        }
+
+        .sidebar-inner {
+            min-height: 100%;
+            display: flex;
+            flex-direction: column;
+            transition: opacity 0.2s ease, visibility 0.2s ease;
+        }
+
+        .sidebar.collapsed {
+            width: 72px;
+            padding: 20px 12px;
+            overflow: hidden;
+            background: rgba(0, 0, 0, 0.62);
+        }
+
+        .sidebar.collapsed .sidebar-inner {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .sidebar-toggle {
+            position: absolute;
+            top: 18px;
+            right: 14px;
+            width: 38px;
+            height: 38px;
+            border: 1px solid rgba(255,255,255,0.18);
+            background: rgba(0,0,0,0.72);
+            color: #fff;
+            display: grid;
+            place-items: center;
+            cursor: pointer;
+            z-index: 50;
+            font-family: 'Space Mono', monospace;
+            font-size: 1rem;
+            transition: border-color 0.25s ease, color 0.25s ease, transform 0.25s ease;
+        }
+
+        .sidebar-toggle:hover,
+        .sidebar-toggle:focus-visible {
+            color: var(--primary);
+            border-color: var(--primary);
+            outline: none;
+        }
+
+        .sidebar.collapsed .sidebar-toggle {
+            right: 16px;
+        }
+
+        .brand { margin-bottom: 20px; border-bottom: 2px solid var(--primary); padding-bottom: 15px; }
+        .brand h1 { font-family: 'Albert Sans'; font-weight: 900; font-size: 2rem; letter-spacing: -1px; line-height: 1; color: #FFF; }
+        .brand span { color: var(--primary); font-family: 'Albert Sans'; font-size: 0.65rem; letter-spacing: 3px; margin-top: 5px; font-weight: 700; display:block;}
+        
+        .date-badge { margin-bottom: 30px; }
+        .date-badge h2 { font-family: 'Space Mono'; font-size: 1.6rem; font-weight: 700; color: #fff; letter-spacing: -1px; }
+        .date-badge p { font-size: 0.7rem; color: var(--primary); margin-top: 5px; letter-spacing: 2px; font-weight: 800; text-transform: uppercase;}
+
+        .phase-controls {
+            border-top: 1px solid rgba(255,255,255,0.08);
+            border-bottom: 1px solid rgba(255,255,255,0.08);
+            padding: 14px 0 16px;
+            margin: 0 0 22px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .date-nav-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+
+        .date-nav-btn {
+            appearance: none;
+            border: 1px solid rgba(255,255,255,0.12);
+            background: rgba(255,255,255,0.04);
+            color: #fff;
+            font-family: 'Space Mono', monospace;
+            font-size: 0.66rem;
+            letter-spacing: 0.5px;
+            padding: 10px 8px;
+            cursor: pointer;
+            transition: border-color 0.25s ease, background 0.25s ease, color 0.25s ease;
+        }
+
+        .date-nav-btn:hover,
+        .date-nav-btn:focus-visible {
+            border-color: var(--primary);
+            background: rgba(255,0,0,0.08);
+            color: var(--primary);
+            outline: none;
+        }
+
+        .phase-date-wrap {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .phase-date-input {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid rgba(255,255,255,0.14);
+            background: rgba(255,255,255,0.04);
+            color: #fff;
+            font-family: 'Space Mono', monospace;
+        }
+
+        .phase-date-input::-webkit-calendar-picker-indicator {
+            filter: invert(1);
+            cursor: pointer;
+        }
+
+        .observing-line {
+            font-family: 'Space Mono', monospace;
+            font-size: 0.7rem;
+            color: var(--secondary);
+            letter-spacing: 0.3px;
+            line-height: 1.5;
+        }
+
+        /* TELEMETRIA */
+        .telemetry-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 25px 10px;
+            width: 100%;
+            margin-bottom: 20px;
+        }
+
+        .metric-box { display: flex; flex-direction: column; align-items: flex-start; }
+        .m-label {
+            font-family: 'Albert Sans'; 
+            font-size: 0.6rem; 
+            color: #CCC;
+            font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 4px;
+        }
+        
+        .m-value { 
+            font-family: 'Space Mono'; 
+            font-size: 1.35rem; 
+            font-weight: 700; color: #FFF; 
+        }
+        .m-value.highlight { color: var(--primary); }
+        
+        /* Estilo para Countdown */
+        .m-value.countdown { 
+            color: var(--secondary); 
+            font-size: 1.0rem; 
+            letter-spacing: -0.5px;
+        } 
+        
+        .m-unit { 
+            font-size: 0.7rem; 
+            color: #888; font-weight: 400; margin-left: 2px;
+        }
+
+        /* SECCIÓN PERFIL / CRÉDITOS */
+
+        .visual-controls {
+            border-top: 1px solid rgba(255,255,255,0.1);
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            padding: 16px 0 18px;
+            margin: 4px 0 22px;
+        }
+
+        .visual-control-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            gap: 12px;
+        }
+
+        .visual-control-value {
+            font-family: 'Space Mono';
+            font-size: 0.72rem;
+            color: var(--secondary);
+            white-space: nowrap;
+        }
+
+        .moon-light-range {
+            width: 100%;
+            accent-color: var(--primary);
+            cursor: pointer;
+        }
+
+        .profile-section {
+            margin-top: auto;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            padding-top: 20px;
+            display: grid;
+            grid-template-columns: 68px 1fr;
+            column-gap: 14px;
+            row-gap: 10px;
+            align-items: start;
+        }
+
+        .profile-img-container {
+            width: 64px; height: 64px;
+            border-radius: 50%;
+            overflow: hidden;
+            border: 2px solid var(--primary);
+            background: #111;
+            display: flex; justify-content: center; align-items: center;
+            color: #fff;
+            font-family: 'Space Mono';
+            font-weight: 700;
+            font-size: 0.72rem;
+        }
+
+        .profile-img-container img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+        .profile-bio {
+            font-family: 'Albert Sans';
+            font-size: 0.72rem;
+            color: #D0D0D0;
+            line-height: 1.45;
+            font-weight: 400;
+        }
+
+        .profile-bio strong {
+            display: block;
+            color: #fff;
+            font-size: 0.78rem;
+            margin-bottom: 3px;
+            font-weight: 700;
+        }
+
+        .footer-cr {
+            grid-column: 1 / -1;
+            font-family: 'Albert Sans'; font-size: 9px; color: #DDD;
+            letter-spacing: 0.9px; font-weight: 600; text-align: left;
+            opacity: 0.9; text-transform: uppercase;
+            line-height: 1.6;
+        }
+        .footer-cr a { color: var(--primary); border-bottom: 1px solid rgba(255,0,0,0.35); }
+        .footer-cr a:hover { border-bottom-color: var(--primary); }
+
+        /* PANEL DE FUENTES */
+        .source-panel {
+            position: absolute;
+            bottom: 30px;
+            left: 400px;
+            right: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            pointer-events: none;
+            z-index: 15;
+        }
+
+        .source-content {
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(10px);
+            padding: 8px 20px;
+            border-radius: 0px; 
+            border: 1px solid rgba(255, 0, 0, 0.3);
+            display: flex;
+            gap: 20px;
+            align-items: center;
+            pointer-events: auto;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .source-panel { transition: left 0.35s ease; }
+        body.sidebar-collapsed .source-panel { left: 72px; }
+
+        .source-label {
+            font-family: 'Albert Sans'; 
+            font-size: 0.5rem; 
+            font-weight: 800; 
+            color: #888; letter-spacing: 1px; margin-right: 5px;
+        }
+
+        .source-link {
+            font-family: 'Space Mono'; 
+            font-size: 0.6rem; 
+            color: #FFF;
+            font-weight: 700; letter-spacing: 0.5px;
+            display: flex; align-items: center; gap: 5px;
+            transition: all 0.3s ease;
+            border-bottom: 1px solid transparent;
+        }
+
+        .source-link:hover {
+            color: var(--primary);
+            text-shadow: 0 0 10px rgba(255, 0, 0, 0.6);
+            border-bottom: 1px solid var(--primary);
+        }
+
+        .source-dot {
+            width: 4px; height: 4px; 
+            background: var(--primary);
+            border-radius: 50%; display: inline-block;
+            box-shadow: 0 0 5px var(--primary);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse { 0% { opacity: 0.5; } 50% { opacity: 1; } 100% { opacity: 0.5; } }
+
+        /* ETIQUETAS DE CARA */
+        .face-label {
+            position: absolute;
+            pointer-events: none;
+            z-index: 12;
+            font-family: 'Albert Sans';
+            font-size: 0.9rem;
+            font-weight: 800;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            text-shadow: 0 0 10px rgba(0,0,0,0.8);
+            color: #FFF;
+            border: 1px solid rgba(255,255,255,0.3);
+            padding: 8px 16px;
+            border-radius: 4px;
+            background: rgba(0,0,0,0.5);
+            backdrop-filter: blur(5px);
+        }
+
+        .face-label.visible {
+            color: #00FF00;
+            border-color: rgba(0,255,0,0.5);
+        }
+
+        .face-label.hidden {
+            color: #FF8800;
+            border-color: rgba(255,136,0,0.5);
+        }
+
+        /* LOADING */
+        #loader {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #000; z-index: 1000; display: flex; flex-direction: column;
+            justify-content: center; align-items: center; transition: opacity 0.8s;
+        }
+        .loader-text { font-family:'Albert Sans'; color:white; letter-spacing:4px; font-size: 0.8rem; margin-bottom: 15px; font-weight: 800; }
+        .loader-bar { width: 200px; height: 1px; background: #333; position: relative; overflow: hidden; }
+        .loader-progress { position: absolute; top: 0; left: 0; height: 100%; width: 0%; background: var(--primary); transition: width 0.2s; }
+
+        /* INSTRUCCIONES */
+        .instructions {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            pointer-events: auto;
+            z-index: 12;
+            font-family: 'Space Mono';
+            font-size: 0.65rem;
+            color: #888;
+            text-align: right;
+            line-height: 1.8;
+        }
+        
+        .legend-item { display:flex; align-items:center; justify-content:flex-end; gap:5px; }
+        .legend-dot { width:8px; height:2px; display:inline-block; }
+
+
+        /* CONTROLES DE ENTRADA + TERMINADOR */
+        .interaction-panel {
+            border-top: 1px solid rgba(255,255,255,0.1);
+            padding: 16px 0 4px;
+            margin-top: 4px;
+        }
+        .control-section-title {
+            font-family: 'Albert Sans'; font-size: 0.62rem; color: #CCC;
+            font-weight: 800; letter-spacing: 1px; text-transform: uppercase;
+            margin-bottom: 10px;
+        }
+        .toggle-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+        .toggle-chip {
+            border:1px solid rgba(255,255,255,.14); background:rgba(255,255,255,.035);
+            color:#AAA; font-family:'Space Mono'; font-size:.62rem; padding:9px 10px;
+            cursor:pointer; text-align:center; transition:.2s ease;
+        }
+        .toggle-chip.active { color:#fff; border-color:var(--secondary); background:rgba(0,255,255,.07); }
+        .toggle-chip.term.active { border-color:#FFD400; color:#FFD400; background:rgba(255,212,0,.07); }
+        .language-select {
+            width:100%; margin-top:10px; padding:10px 12px; color:#fff; background:#090909;
+            border:1px solid rgba(255,255,255,.14); font-family:'Space Mono'; font-size:.68rem;
+        }
+
+        .gamepad-panel {
+            position:fixed; right:24px; bottom:86px; z-index:45; pointer-events:auto;
+            display:grid; grid-template-columns:repeat(3,52px); grid-template-rows:repeat(3,52px);
+            gap:6px; padding:12px; background:rgba(0,0,0,.64); border:1px solid rgba(255,255,255,.15);
+            backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+            transition:opacity .25s ease, transform .25s ease;
+        }
+        .gamepad-panel.hidden { opacity:0; transform:translateY(12px); pointer-events:none; }
+        .pad-btn {
+            width:52px; height:52px; border:1px solid rgba(255,255,255,.18); background:#080808; color:#fff;
+            font-family:'Space Mono'; font-weight:700; font-size:1rem; cursor:pointer; touch-action:manipulation;
+            display:grid; place-items:center; transition:.15s ease;
+        }
+        .pad-btn:hover,.pad-btn:active { border-color:var(--primary); color:var(--primary); transform:scale(.96); }
+        .pad-btn.action { border-radius:50%; }
+        .pad-btn.zoom { color:var(--secondary); }
+        .pad-btn.reset { font-size:.62rem; letter-spacing:.4px; }
+        .pad-empty { width:52px; height:52px; }
+        .zoom-bar-wrap {
+            position:fixed; right:24px; bottom:24px; z-index:45; width:186px; height:44px; padding:0 12px;
+            display:flex; align-items:center; gap:8px; background:rgba(0,0,0,.64); border:1px solid rgba(255,255,255,.15);
+            backdrop-filter:blur(14px); pointer-events:auto;
+        }
+        .zoom-bar-wrap.hidden { display:none; }
+        .zoom-bar { width:100%; accent-color:var(--secondary); cursor:pointer; }
+        .zoom-symbol { font-family:'Space Mono'; font-size:.75rem; color:#888; }
+
+        #terminator-label {
+            position:absolute; z-index:13; pointer-events:none; color:#FFD400; font-family:'Space Mono';
+            font-size:.58rem; letter-spacing:1px; text-transform:uppercase; text-shadow:0 0 10px #000;
+            opacity:.92;
+        }
+
+        @media (max-width: 768px) {
+            .sidebar { width: 100%; height: auto; max-height: 78vh; padding: 20px; background: rgba(0,0,0,0.9); position: relative; }
+            .sidebar.collapsed { width: 68px; height: 68px; min-height: 68px; padding: 0; border-bottom: 1px solid var(--glass-border); }
+            .sidebar.collapsed .sidebar-toggle { top: 15px; right: 15px; }
+            .telemetry-grid { grid-template-columns: repeat(2, 1fr); }
+            .profile-section { grid-template-columns: 68px 1fr; }
+            
+            .source-panel {
+                left: 0;
+                bottom: 20px;
+                flex-direction: column;
+            }
+            body.sidebar-collapsed .source-panel { left: 0; }
+            .source-content {
+                flex-direction: column;
+                gap: 10px;
+                border-radius: 0px;
+                padding: 15px;
+                width: 90%;
+            }
+            .source-label { display: none; }
+
+            .instructions { display: none; }
+        }
+
+        @media (max-width: 768px) {
+            .gamepad-panel { right:14px; bottom:72px; grid-template-columns:repeat(3,46px); grid-template-rows:repeat(3,46px); gap:5px; padding:9px; }
+            .pad-btn,.pad-empty { width:46px; height:46px; }
+            .zoom-bar-wrap { right:14px; bottom:14px; width:168px; }
+        }
+    </style>
+
+    <!-- Three.js y OrbitControls se cargan con fallback multi-CDN al final. -->
+</head>
+<body>
+
+    <div id="loader">
+        <div class="loader-text" data-i18n="syncSensors">SINCRONIZANDO SENSORES</div>
+        <div class="loader-bar"><div class="loader-progress" id="load-bar"></div></div>
+    </div>
+
+    <div id="canvas-container"></div>
+
+    <div class="ui-layer">
+        <div class="instructions">
+            <div data-i18n="mouseRotate">RATÓN: ROTAR</div>
+            <div data-i18n="wheelZoom">RUEDA: ZOOM</div>
+            <div data-i18n="rightPan">BOTÓN DERECHO: TRASLADAR</div>
+            <br>
+            <div class="legend-item"><span data-i18n="hiddenLimit">LÍMITE CARA OCULTA</span> <span class="legend-dot" style="background:var(--secondary)"></span></div>
+            <div class="legend-item"><span data-i18n="solarTerminator">TERMINADOR SOLAR</span> <span class="legend-dot" style="background:#FFD400"></span></div>
+        </div>
+        <div id="terminator-label" data-i18n="solarTerminator">TERMINADOR SOLAR</div>
+
+        <div id="face-visible-label" class="face-label visible" data-i18n="visibleFace">CARA VISIBLE</div>
+        <div id="face-hidden-label" class="face-label hidden" data-i18n="hiddenFace">CARA OCULTA</div>
+
+        <div class="sidebar" id="sidebar">
+            <button class="sidebar-toggle" id="sidebar-toggle" type="button" aria-label="Minimizar panel" aria-expanded="true" title="Minimizar / maximizar panel">‹</button>
+            <div class="sidebar-inner">
+            <div class="brand">
+                <h1>LUNA.3D</h1>
+                <span data-i18n="liveMetric">LIVE METRIC</span>
+            </div>
+
+            <div class="date-badge">
+                <h2 id="clock">00:00:00</h2>
+                <p id="date-text">--/--/----</p>
+            </div>
+
+            <div class="phase-controls">
+                <div class="date-nav-row">
+                    <button class="date-nav-btn" id="date-prev" type="button" data-i18n="yesterday">AYER</button>
+                    <button class="date-nav-btn" id="date-today" type="button" data-i18n="today">HOY</button>
+                    <button class="date-nav-btn" id="date-next" type="button" data-i18n="tomorrow">MAÑANA</button>
+                </div>
+                <div class="phase-date-wrap">
+                    <span class="m-label" data-i18n="exploreDate">EXPLORAR FECHA / FASE</span>
+                    <input class="phase-date-input" id="phase-date-input" type="date" aria-label="Explorar fecha lunar">
+                </div>
+                <div class="observing-line" id="observing-status">OBSERVANDO: HOY</div>
+            </div>
+
+            <div class="telemetry-grid">
+                <div class="metric-box">
+                    <span class="m-label" data-i18n="phaseCurrent">FASE ACTUAL</span>
+                    <span class="m-value highlight" id="val-phase">MENGUANTE</span>
+                </div>
+                <div class="metric-box">
+                    <span class="m-label" data-i18n="illumination">ILUMINACIÓN</span>
+                    <span class="m-value" id="val-illum">58.2%</span>
+                </div>
+                
+                <div class="metric-box">
+                    <span class="m-label" data-i18n="nextNew">PRÓX. LUNA NUEVA</span>
+                    <span class="m-value countdown" id="count-new">--D --H --M --S</span>
+                </div>
+                <div class="metric-box">
+                    <span class="m-label" data-i18n="nextFull">PRÓX. LUNA LLENA</span>
+                    <span class="m-value countdown" id="count-full">--D --H --M --S</span>
+                </div>
+                <div class="metric-box">
+                    <span class="m-label" data-i18n="earthDistance">DISTANCIA TIERRA</span>
+                    <span class="m-value"><span id="dyn-dist">384400</span><span class="m-unit">KM</span></span>
+                </div>
+                <div class="metric-box">
+                    <span class="m-label" data-i18n="orbitalSpeed">VELOCIDAD ORBITAL</span>
+                    <span class="m-value"><span id="dyn-vel">1.022</span><span class="m-unit">KM/S</span></span>
+                </div>
+
+                <div class="metric-box">
+                    <span class="m-label" data-i18n="surfaceGravity">GRAVEDAD SUP.</span>
+                    <span class="m-value">1.625<span class="m-unit">M/S²</span></span>
+                </div>
+                <div class="metric-box">
+                    <span class="m-label" data-i18n="radiation">RADIACIÓN</span>
+                    <span class="m-value"><span id="dyn-rad">12.4</span><span class="m-unit">µSv/h</span></span>
+                </div>
+            </div>
+
+            <div class="visual-controls">
+                <div class="visual-control-head">
+                    <span class="m-label" data-i18n="moonBrightness">BRILLO VISUAL DE LA LUNA</span>
+                    <span class="visual-control-value" id="moon-light-value">100%</span>
+                </div>
+                <input class="moon-light-range" id="moon-light-range" type="range" min="0" max="200" value="100" step="5" aria-label="Brillo visual de la Luna">
+            </div>
+
+            <div class="interaction-panel">
+                <div class="control-section-title" data-i18n="interaction">INTERACCIÓN</div>
+                <div class="toggle-grid">
+                    <button class="toggle-chip active" id="toggle-mouse" type="button" data-i18n="mouse">MOUSE</button>
+                    <button class="toggle-chip active" id="toggle-keyboard" type="button" data-i18n="keyboard">TECLADO</button>
+                    <button class="toggle-chip active" id="toggle-touch" type="button" data-i18n="touch">TOUCH</button>
+                    <button class="toggle-chip active" id="toggle-gamepad" type="button" data-i18n="commands">COMANDOS</button>
+                    <button class="toggle-chip term active" id="toggle-terminator" type="button" data-i18n="terminator">TERMINADOR</button>
+                </div>
+                <select class="language-select" id="language-select" aria-label="Idioma">
+                    <option value="es">Español</option>
+                    <option value="en">English</option>
+                    <option value="de">Deutsch</option>
+                    <option value="gn">Guaraní</option>
+                    <option value="ja">日本語</option>
+                </select>
+            </div>
+
+            <div class="profile-section">
+                <div class="profile-img-container" aria-label="Alberto Benitez">
+                    <img id="profile-photo" src="https://drive.google.com/thumbnail?id=19zTib6Tq568DM3wlPZTYIVdVZ2e8favP&sz=w500" alt="Alberto Benitez" referrerpolicy="no-referrer" onerror="this.onerror=null; this.src='https://drive.google.com/uc?export=view&id=19zTib6Tq568DM3wlPZTYIVdVZ2e8favP'; setTimeout(()=>{ if(!this.complete || this.naturalWidth===0){ this.style.display='none'; this.parentElement.textContent='AB'; } },1200);">
+                </div>
+                <div class="profile-bio">
+                    <strong>Alberto Benitez</strong>
+                    <span data-i18n="bio">Motion, audiovisual, graphic &amp; brand ID | UI/UX &amp; AI Web. Manuales de marca, brochures, iconografía, montajes 3D, fotografía.</span>
+                </div>
+                <div class="footer-cr">
+                    <a href="https://linktr.ee/albertbranding" target="_blank" rel="noopener noreferrer" data-i18n="copyright">2026 Idea original de Alberto Benitez</a>
+                </div>
+            </div>
+            </div>
+        </div>
+
+        <div class="gamepad-panel" id="gamepad-panel" aria-label="Controles de navegación">
+            <div class="pad-empty"></div><button class="pad-btn" id="pad-up" type="button">▲</button><button class="pad-btn action zoom" id="pad-zoom-in" type="button">＋</button>
+            <button class="pad-btn" id="pad-left" type="button">◀</button><button class="pad-btn reset" id="pad-reset" type="button" data-i18n="reset">RESET</button><button class="pad-btn" id="pad-right" type="button">▶</button>
+            <div class="pad-empty"></div><button class="pad-btn" id="pad-down" type="button">▼</button><button class="pad-btn action zoom" id="pad-zoom-out" type="button">−</button>
+        </div>
+        <div class="zoom-bar-wrap" id="zoom-bar-wrap">
+            <span class="zoom-symbol">−</span><input class="zoom-bar" id="zoom-bar" type="range" min="2.5" max="14" step="0.1" value="8" aria-label="Zoom"><span class="zoom-symbol">＋</span>
+        </div>
+
+        <div class="source-panel">
+            <div class="source-content">
+                <span class="source-label" data-i18n="officialData">DATOS OFICIALES:</span>
+                
+                <a href="https://science.nasa.gov/moon/" target="_blank" class="source-link">
+                    <span class="source-dot"></span> NASA MOON
+                </a>
+                
+                <a href="https://eyes.nasa.gov/dsn/dsn.html" target="_blank" class="source-link">
+                    <span class="source-dot"></span> JPL DSN NOW
+                </a>
+                
+                <a href="https://www.jpl.nasa.gov/" target="_blank" class="source-link">
+                    <span class="source-dot"></span> JPL HOME
+                </a>
+            </div>
+        </div>
+
+    </div>
+
+<script src="assets/moon-texture-00.js"></script>
+<script src="assets/moon-texture-01.js"></script>
+<script src="assets/moon-texture-02.js"></script>
+<script src="assets/moon-texture-03.js"></script>
+<script src="assets/moon-texture-04.js"></script>
+<script src="assets/moon-texture-05.js"></script>
+<script src="assets/moon-texture-06.js"></script>
+<script src="assets/moon-texture-07.js"></script>
+<script>
+    // Estado de idioma debe existir antes de cualquier actualización inicial de UI.
+    let currentLanguage = 'es';
+
+    // --- INTERNACIONALIZACIÓN ---
+    const I18N = {
+        es: {
+            syncSensors:'SINCRONIZANDO SENSORES', mouseRotate:'RATÓN: ROTAR', wheelZoom:'RUEDA: ZOOM', rightPan:'BOTÓN DERECHO: TRASLADAR', hiddenLimit:'LÍMITE CARA OCULTA', solarTerminator:'TERMINADOR SOLAR',
+            visibleFace:'CARA VISIBLE', hiddenFace:'CARA OCULTA', liveMetric:'MÉTRICA EN VIVO', yesterday:'AYER', today:'HOY', tomorrow:'MAÑANA', exploreDate:'EXPLORAR FECHA / FASE',
+            phaseCurrent:'FASE ACTUAL', illumination:'ILUMINACIÓN', nextNew:'PRÓX. LUNA NUEVA', nextFull:'PRÓX. LUNA LLENA', earthDistance:'DISTANCIA TIERRA', orbitalSpeed:'VELOCIDAD ORBITAL', surfaceGravity:'GRAVEDAD SUP.', radiation:'RADIACIÓN', moonBrightness:'BRILLO VISUAL DE LA LUNA',
+            interaction:'INTERACCIÓN', mouse:'MOUSE', keyboard:'TECLADO', touch:'TOUCH', commands:'COMANDOS', terminator:'TERMINADOR', reset:'RESET', officialData:'DATOS OFICIALES:', observing:'OBSERVANDO',
+            bio:'Motion, audiovisual, graphic & brand ID | UI/UX & AI Web. Manuales de marca, brochures, iconografía, montajes 3D, fotografía.', copyright:'2026 Idea original de Alberto Benitez',
+            newMoon:'LUNA NUEVA', waxing:'CRECIENTE', firstQuarter:'CUARTO CRECIENTE', waxingGibbous:'GIBOSA CRECIENTE', fullMoon:'LUNA LLENA', waningGibbous:'GIBOSA MENGUANTE', lastQuarter:'CUARTO MENGUANTE', waning:'MENGUANTE'
+        },
+        en: {
+            syncSensors:'SYNCING SENSORS', mouseRotate:'MOUSE: ROTATE', wheelZoom:'WHEEL: ZOOM', rightPan:'RIGHT BUTTON: PAN', hiddenLimit:'FAR-SIDE LIMIT', solarTerminator:'SOLAR TERMINATOR', visibleFace:'NEAR SIDE', hiddenFace:'FAR SIDE', liveMetric:'LIVE METRIC', yesterday:'YESTERDAY', today:'TODAY', tomorrow:'TOMORROW', exploreDate:'EXPLORE DATE / PHASE', phaseCurrent:'CURRENT PHASE', illumination:'ILLUMINATION', nextNew:'NEXT NEW MOON', nextFull:'NEXT FULL MOON', earthDistance:'EARTH DISTANCE', orbitalSpeed:'ORBITAL SPEED', surfaceGravity:'SURFACE GRAVITY', radiation:'RADIATION', moonBrightness:'MOON VISUAL BRIGHTNESS', interaction:'INTERACTION', mouse:'MOUSE', keyboard:'KEYBOARD', touch:'TOUCH', commands:'CONTROLS', terminator:'TERMINATOR', reset:'RESET', officialData:'OFFICIAL DATA:', observing:'VIEWING', bio:'Motion, audiovisual, graphic & brand ID | UI/UX & AI Web. Brand manuals, brochures, iconography, 3D mockups, photography.', copyright:'2026 Original idea by Alberto Benitez', newMoon:'NEW MOON', waxing:'WAXING CRESCENT', firstQuarter:'FIRST QUARTER', waxingGibbous:'WAXING GIBBOUS', fullMoon:'FULL MOON', waningGibbous:'WANING GIBBOUS', lastQuarter:'LAST QUARTER', waning:'WANING CRESCENT'
+        },
+        de: {
+            syncSensors:'SENSOREN WERDEN SYNCHRONISIERT', mouseRotate:'MAUS: DREHEN', wheelZoom:'MAUSRAD: ZOOM', rightPan:'RECHTE TASTE: VERSCHIEBEN', hiddenLimit:'GRENZE DER RÜCKSEITE', solarTerminator:'SONNENTERMINATOR', visibleFace:'SICHTBARE SEITE', hiddenFace:'RÜCKSEITE', liveMetric:'LIVE-METRIK', yesterday:'GESTERN', today:'HEUTE', tomorrow:'MORGEN', exploreDate:'DATUM / PHASE ERKUNDEN', phaseCurrent:'AKTUELLE PHASE', illumination:'BELEUCHTUNG', nextNew:'NÄCHSTER NEUMOND', nextFull:'NÄCHSTER VOLLMOND', earthDistance:'ERDENTFERNUNG', orbitalSpeed:'ORBITALGESCHW.', surfaceGravity:'OBERFLÄCHENGRAV.', radiation:'STRAHLUNG', moonBrightness:'VISUELLE MONDHELLIGKEIT', interaction:'INTERAKTION', mouse:'MAUS', keyboard:'TASTATUR', touch:'TOUCH', commands:'STEUERUNG', terminator:'TERMINATOR', reset:'RESET', officialData:'OFFIZIELLE DATEN:', observing:'ANSICHT', bio:'Motion, Audiovisuell, Graphic & Brand ID | UI/UX & AI Web. Markenhandbücher, Broschüren, Ikonografie, 3D-Montagen, Fotografie.', copyright:'2026 Originalidee von Alberto Benitez', newMoon:'NEUMOND', waxing:'ZUNEHMENDE SICHEL', firstQuarter:'ERSTES VIERTEL', waxingGibbous:'ZUNEHMENDER MOND', fullMoon:'VOLLMOND', waningGibbous:'ABNEHMENDER MOND', lastQuarter:'LETZTES VIERTEL', waning:'ABNEHMENDE SICHEL'
+        },
+        gn: {
+            syncSensors:'OÑEMBOJOJA SENSOR KUÉRA', mouseRotate:'MOUSE: EMBOJERE', wheelZoom:'RUEDA: ZOOM', rightPan:'BOTÓN AKATÚA: EMONGUE', hiddenLimit:'JASY KUPÉ REMBEY', solarTerminator:'KUARAHY TERMINADOR', visibleFace:'JASY ROVA OJEHECHÁVA', hiddenFace:'JASY ROVA KAÑY', liveMetric:'MEDIDA KOʼÁG̃A', yesterday:'KUEHE', today:'KO ÁRA', tomorrow:'KOʼẼRÕ', exploreDate:'EHECHA ÁRA / JASY FASE', phaseCurrent:'FASE KOʼÁG̃A', illumination:'TESAPE', nextNew:'JASY PYAHU OÚVA', nextFull:'JASY RENYHẼ OÚVA', earthDistance:'YVYGUI MOMBYRY', orbitalSpeed:'VELOCIDAD ORBITAL', surfaceGravity:'GRAVEDAD APE ÁRI', radiation:'RADIACIÓN', moonBrightness:'JASY TESAPE JEHECHA', interaction:'JEHEʼA', mouse:'MOUSE', keyboard:'TECLADO', touch:'TOUCH', commands:'ÑEMANDUʼA', terminator:'TERMINADOR', reset:'ÑEPYRŨ JEVY', officialData:'MARANDU OFICIAL:', observing:'JEHECHA', bio:'Motion, audiovisual, graphic & brand ID | UI/UX & AI Web. Manuales de marca, brochures, iconografía, montajes 3D, fotografía.', copyright:'2026 Alberto Benitez rembiapokue original', newMoon:'JASY PYAHU', waxing:'JASY OKAKUAA', firstQuarter:'JASY MBYTE OKAKUAA', waxingGibbous:'JASY GIBOSA OKAKUAA', fullMoon:'JASY RENYHẼ', waningGibbous:'JASY GIBOSA OGUEJY', lastQuarter:'JASY MBYTE OGUEJY', waning:'JASY OGUEJY'
+        },
+        ja: {
+            syncSensors:'センサー同期中', mouseRotate:'マウス：回転', wheelZoom:'ホイール：ズーム', rightPan:'右ボタン：移動', hiddenLimit:'月の裏側境界', solarTerminator:'太陽の明暗境界線', visibleFace:'表側', hiddenFace:'裏側', liveMetric:'ライブメトリック', yesterday:'昨日', today:'今日', tomorrow:'明日', exploreDate:'日付 / 月相を選択', phaseCurrent:'現在の月相', illumination:'照明率', nextNew:'次の新月', nextFull:'次の満月', earthDistance:'地球までの距離', orbitalSpeed:'公転速度', surfaceGravity:'表面重力', radiation:'放射線', moonBrightness:'月の表示輝度', interaction:'操作', mouse:'マウス', keyboard:'キーボード', touch:'タッチ', commands:'コントローラー', terminator:'明暗境界線', reset:'リセット', officialData:'公式データ:', observing:'表示中', bio:'Motion、映像、Graphic & Brand ID | UI/UX & AI Web。ブランドマニュアル、パンフレット、アイコン、3Dモンタージュ、写真。', copyright:'2026 Alberto Benitez オリジナルアイデア', newMoon:'新月', waxing:'三日月（満ちる）', firstQuarter:'上弦', waxingGibbous:'満ちていく凸月', fullMoon:'満月', waningGibbous:'欠けていく凸月', lastQuarter:'下弦', waning:'有明月（欠ける）'
+        }
+    };
+
+    function t(key) { return (I18N[currentLanguage] && I18N[currentLanguage][key]) || I18N.es[key] || key; }
+    function phaseKeyFromSpanish(label) {
+        return ({'LUNA NUEVA':'newMoon','CRECIENTE':'waxing','CUARTO CRECIENTE':'firstQuarter','GIBOSA CRECIENTE':'waxingGibbous','LUNA LLENA':'fullMoon','GIBOSA MENGUANTE':'waningGibbous','CUARTO MENGUANTE':'lastQuarter','MENGUANTE':'waning'})[label] || 'waxing';
+    }
+    function applyLanguage(lang) {
+        currentLanguage = I18N[lang] ? lang : 'es';
+        document.documentElement.lang = currentLanguage === 'gn' ? 'gn' : currentLanguage;
+        document.querySelectorAll('[data-i18n]').forEach(function(el){
+            const key = el.getAttribute('data-i18n');
+            if (I18N[currentLanguage][key]) el.textContent = I18N[currentLanguage][key];
+        });
+        updateObservationControlsUI();
+        updateClockAndTelemetryUI();
+    }
+
+    // --- FECHA DE OBSERVACIÓN Y FASES LUNARES ---
+    const SYNODIC_MONTH_DAYS = 29.53058867;
+    const KNOWN_NEW_MOON_TS = Date.UTC(2000, 0, 6, 18, 14, 0);
+    const BASE_SUN_INTENSITY = 2.45;
+    const BASE_AMBIENT_INTENSITY = 0.03;
+    const BASE_FILL_INTENSITY = 0.02;
+    const TERMINATOR_TILT_DEG = 10;
+
+    let observationDate = new Date();
+    let currentPhaseData = null;
+
+    function formatDurationFromDays(daysFloat) {
+        const total = Math.max(0, Math.round(daysFloat * 24 * 60 * 60));
+        const seconds = total % 60;
+        const minutes = Math.floor((total / 60) % 60);
+        const hours = Math.floor((total / 3600) % 24);
+        const days = Math.floor(total / 86400);
+        return `${days}D ${hours.toString().padStart(2, '0')}H ${minutes.toString().padStart(2, '0')}M ${seconds.toString().padStart(2, '0')}S`;
+    }
+
+    function toStartOfDay(date) {
+        return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    }
+
+    function formatDateInputValue(date) {
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+    }
+
+    function getRelativeObservationLabel(date) {
+        const todayDate = toStartOfDay(new Date());
+        const target = toStartOfDay(date);
+        const diffDays = Math.round((target - todayDate) / 86400000);
+        let label;
+        if (diffDays === 0) label = t('today');
+        else if (diffDays === -1) label = t('yesterday');
+        else if (diffDays === 1) label = t('tomorrow');
+        else label = target.toLocaleDateString(currentLanguage === 'gn' ? 'es-PY' : currentLanguage, { year:'numeric', month:'short', day:'numeric' }).toUpperCase();
+        return t('observing') + ': ' + label;
+    }
+
+    function getPhaseLabelFromAge(ageDays) {
+        if (ageDays < 1.2 || ageDays >= SYNODIC_MONTH_DAYS - 1.2) return 'LUNA NUEVA';
+        if (ageDays < 6.9) return 'CRECIENTE';
+        if (ageDays < 8.9) return 'CUARTO CRECIENTE';
+        if (ageDays < 13.8) return 'GIBOSA CRECIENTE';
+        if (ageDays < 15.8) return 'LUNA LLENA';
+        if (ageDays < 20.7) return 'GIBOSA MENGUANTE';
+        if (ageDays < 22.7) return 'CUARTO MENGUANTE';
+        return 'MENGUANTE';
+    }
+
+    function calculateLunarData(date) {
+        const ageDays = ((((date.getTime() - KNOWN_NEW_MOON_TS) / 86400000) % SYNODIC_MONTH_DAYS) + SYNODIC_MONTH_DAYS) % SYNODIC_MONTH_DAYS;
+        const phaseFraction = ageDays / SYNODIC_MONTH_DAYS;
+        const illumination = (1 - Math.cos(2 * Math.PI * phaseFraction)) / 2;
+        const daysToNew = (SYNODIC_MONTH_DAYS - ageDays) % SYNODIC_MONTH_DAYS;
+        const daysToFull = ((SYNODIC_MONTH_DAYS / 2) - ageDays + SYNODIC_MONTH_DAYS) % SYNODIC_MONTH_DAYS;
+        return {
+            ageDays,
+            phaseFraction,
+            illumination,
+            illuminationPercent: illumination * 100,
+            phaseLabel: getPhaseLabelFromAge(ageDays),
+            daysToNew,
+            daysToFull
+        };
+    }
+
+    function getSunDirectionFromPhase(phaseData) {
+        const illuminationFraction = Math.max(0, Math.min(1, phaseData.illumination));
+        const phaseAngle = Math.acos((2 * illuminationFraction) - 1);
+        const tilt = THREE.MathUtils.degToRad(TERMINATOR_TILT_DEG);
+        const waxingInSouthHemisphere = phaseData.phaseFraction < 0.5;
+        const xSign = waxingInSouthHemisphere ? -1 : 1;
+        const x = xSign * Math.sin(phaseAngle) * Math.cos(tilt);
+        const y = Math.sin(tilt) * 0.6;
+        const z = Math.cos(phaseAngle);
+        return new THREE.Vector3(x, y, z).normalize();
+    }
+
+    function setObservationDate(date) {
+        observationDate = new Date(date.getTime());
+        currentPhaseData = calculateLunarData(observationDate);
+        updateObservationControlsUI();
+        updateClockAndTelemetryUI();
+        updateLunarData();
+    }
+
+    function shiftObservationDate(days) {
+        const next = new Date(observationDate.getTime());
+        next.setDate(next.getDate() + days);
+        setObservationDate(next);
+    }
+
+    function updateObservationControlsUI() {
+        const dateInput = document.getElementById('phase-date-input');
+        const observingStatus = document.getElementById('observing-status');
+        if (dateInput) dateInput.value = formatDateInputValue(observationDate);
+        if (observingStatus) observingStatus.textContent = getRelativeObservationLabel(observationDate);
+    }
+
+    function updateClockAndTelemetryUI() {
+        const now = new Date();
+        const clockEl = document.getElementById('clock');
+        const dateTextEl = document.getElementById('date-text');
+        if (clockEl) clockEl.innerText = now.toLocaleTimeString('es-PY', { hour12: false });
+        if (dateTextEl) dateTextEl.innerText = now.toLocaleDateString(currentLanguage === 'gn' ? 'es-PY' : currentLanguage, { weekday:'short', year:'numeric', month:'long', day:'numeric' }).toUpperCase();
+
+        if (!currentPhaseData) currentPhaseData = calculateLunarData(observationDate);
+
+        const countNewEl = document.getElementById('count-new');
+        const countFullEl = document.getElementById('count-full');
+        const phaseEl = document.getElementById('val-phase');
+        const illumEl = document.getElementById('val-illum');
+
+        if (countNewEl) countNewEl.innerText = formatDurationFromDays(currentPhaseData.daysToNew);
+        if (countFullEl) countFullEl.innerText = formatDurationFromDays(currentPhaseData.daysToFull);
+        if (phaseEl) phaseEl.innerText = t(phaseKeyFromSpanish(currentPhaseData.phaseLabel));
+        if (illumEl) illumEl.innerText = currentPhaseData.illuminationPercent.toFixed(1) + '%';
+    }
+
+    setInterval(updateClockAndTelemetryUI, 1000);
+    currentPhaseData = calculateLunarData(observationDate);
+    updateClockAndTelemetryUI();
+    updateObservationControlsUI();
+
+    // --- TELEMETRÍA DINÁMICA ---
+    function updateTelemetry() {
+        const baseDist = 384400;
+        const noiseDist = (Math.random() - 0.5) * 0.05;
+        document.getElementById('dyn-dist').innerText = (baseDist + noiseDist).toFixed(0);
+
+        const baseVel = 1.022;
+        const noiseVel = (Math.random() - 0.5) * 0.002;
+        document.getElementById('dyn-vel').innerText = (baseVel + noiseVel).toFixed(4);
+
+        document.getElementById('dyn-rad').innerText = (10 + Math.random() * 5).toFixed(1);
+    }
+    setInterval(updateTelemetry, 150);
+
+    // --- 3D ENGINE ---
+    // Textura lunar embebida: evita bloqueos CORS/hotlink al abrir este HTML con file://.
+    // Es la misma textura 2K usada por el archivo original.
+    const MOON_TEXTURE_URL = "data:image/jpeg;base64," + (window.MOON_TEXTURE_PARTS || []).join("");
+
+    let scene, camera, renderer, moon, sunLight, ambientLight, fillLight, controls, terminatorLine, terminatorGroup, limitLine;
+    let terminatorEnabled = true;
+    let mouseEnabled = true;
+    let keyboardEnabled = true;
+    let touchEnabled = true;
+    let gamepadEnabled = true;
+    let texturesLoaded = 0;
+    const totalTextures = 1;
+    let engineReady = false;
+    let fatalBootError = false;
+    let visibleFaceLabel, hiddenFaceLabel;
+
+    const moonLocations = [
+        { name: "APOLLO 11", lat: 0.674, lon: 23.473, type: "landing" },
+        { name: "MARE TRANQUILLITATIS", lat: 8.5, lon: 31.4, type: "mare" },
+        { name: "TYCHO", lat: -43.3, lon: -11.2, type: "crater" },
+        { name: "COPERNICUS", lat: 9.3, lon: -20.0, type: "crater" },
+        { name: "MARE ORIENTALE", lat: -19.4, lon: -92.8, type: "mare" },
+        { name: "VON KÁRMÁN", lat: -44.4, lon: 176.2, type: "landing" }
+    ];
+
+    function latLonToVector3(lat, lon, radius) {
+        var phi = (90 - lat) * (Math.PI / 180);
+        var theta = (lon + 180) * (Math.PI / 180); 
+        var x = -(radius * Math.sin(phi) * Math.cos(theta));
+        var z = (radius * Math.sin(phi) * Math.sin(theta));
+        var y = (radius * Math.cos(phi));
+        return new THREE.Vector3(x, y, z);
+    }
+
+    function createLabel(text, type) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 200; canvas.height = 50; 
+        const ctx = canvas.getContext('2d');
+        
+        let bgColor = type === 'landing' ? '#FF0000' : '#000000';
+        let borderColor = type === 'landing' ? '#FF5555' : '#FFFFFF';
+
+        ctx.fillStyle = bgColor;
+        ctx.strokeStyle = borderColor;
+        ctx.lineWidth = 3;
+        ctx.fillRect(2, 2, canvas.width - 4, canvas.height - 4);
+        ctx.strokeRect(2, 2, canvas.width - 4, canvas.height - 4);
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = 'bold 18px "Space Mono"'; 
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+        
+        const texture = new THREE.CanvasTexture(canvas);
+        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture }));
+        sprite.scale.set(0.25, 0.0625, 1); 
+        return sprite;
+    }
+
+    function createPoleLabel(text) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 64; canvas.height = 64;
+        const ctx = canvas.getContext('2d');
+        ctx.font = 'bold 40px "Albert Sans"';
+        ctx.fillStyle = '#FF0000';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(text, 32, 32);
+        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas) }));
+        sprite.scale.set(0.12, 0.12, 1);
+        return sprite;
+    }
+
+    function updateFaceLabels() {
+        if (!visibleFaceLabel || !hiddenFaceLabel || !moon || !camera) return;
+        
+        const visiblePos = moon.localToWorld(new THREE.Vector3(0, 0, 1)).project(camera);
+        const visibleX = (visiblePos.x * 0.5 + 0.5) * window.innerWidth;
+        const visibleY = (-visiblePos.y * 0.5 + 0.5) * window.innerHeight;
+        visibleFaceLabel.style.left = (visibleX - 60) + 'px';
+        visibleFaceLabel.style.top = (visibleY - 20) + 'px';
+        visibleFaceLabel.style.opacity = Math.max(0, -visiblePos.z);
+
+        const hiddenPos = moon.localToWorld(new THREE.Vector3(0, 0, -1)).project(camera);
+        const hiddenX = (hiddenPos.x * 0.5 + 0.5) * window.innerWidth;
+        const hiddenY = (-hiddenPos.y * 0.5 + 0.5) * window.innerHeight;
+        hiddenFaceLabel.style.left = (hiddenX - 60) + 'px';
+        hiddenFaceLabel.style.top = (hiddenY - 20) + 'px';
+        hiddenFaceLabel.style.opacity = Math.max(0, -hiddenPos.z);
+    }
+
+    function initEngine() {
+        const container = document.getElementById('canvas-container');
+        scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x000000, 0.02); 
+        
+        camera = new THREE.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 0, 8); 
+
+        try {
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+        } catch (err) {
+            throw new Error('WebGL no está disponible o está deshabilitado en este navegador.');
+        }
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true; 
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(renderer.domElement);
+
+        controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.enablePan = true;
+        controls.panSpeed = 0.5;
+        controls.minDistance = 2.5;
+        controls.maxDistance = 14;
+        controls.addEventListener('change', syncZoomBar);
+
+        const texLoader = new THREE.TextureLoader();
+        const finishLoaderIfReady = () => {
+            const loader = document.getElementById('loader');
+            if (!loader || fatalBootError || !engineReady || texturesLoaded < totalTextures) return;
+            setTimeout(() => { if (!fatalBootError) loader.style.opacity = 0; }, 350);
+            setTimeout(() => { if (!fatalBootError) loader.style.display = 'none'; }, 1050);
+        };
+        const checkLoad = () => {
+            texturesLoaded++;
+            const loadBar = document.getElementById('load-bar');
+            if (loadBar) loadBar.style.width = (texturesLoaded / totalTextures * 100) + "%";
+            finishLoaderIfReady();
+        };
+
+        const moonGeo = new THREE.SphereGeometry(1, 128, 128);
+        const moonTexture = texLoader.load(
+            MOON_TEXTURE_URL,
+            checkLoad,
+            undefined,
+            function(err) {
+                console.error('No se pudo decodificar la textura lunar embebida:', err);
+                checkLoad(); // nunca deja el loader negro indefinidamente
+            }
+        );
+        if ('encoding' in moonTexture) moonTexture.encoding = THREE.sRGBEncoding;
+        if (renderer && renderer.capabilities && renderer.capabilities.getMaxAnisotropy) {
+            moonTexture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+        }
+
+        const moonMat = new THREE.MeshStandardMaterial({
+            map: moonTexture,
+            bumpMap: moonTexture,
+            bumpScale: 0.055,
+            roughness: 0.96,
+            metalness: 0.0
+        });
+        moon = new THREE.Mesh(moonGeo, moonMat);
+        moon.castShadow = true; moon.receiveShadow = true;
+        moon.rotation.y = -Math.PI / 2; 
+        scene.add(moon);
+
+        moonLocations.forEach(loc => {
+            const pos = latLonToVector3(loc.lat, loc.lon, 1.005);
+            const dot = new THREE.Mesh(new THREE.SphereGeometry(0.004, 8, 8), new THREE.MeshBasicMaterial({ color: loc.type === 'landing' ? 0xFF0000 : 0xFFFFFF }));
+            dot.position.copy(pos);
+            moon.add(dot);
+            
+            const lineEnd = pos.clone().multiplyScalar(1.08); 
+            const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([pos, lineEnd]), new THREE.LineBasicMaterial({ color: loc.type === 'landing' ? 0xFF0000 : 0xFFFFFF, transparent: true, opacity: 0.6 }));
+            moon.add(line);
+
+            const sprite = createLabel(loc.name, loc.type);
+            sprite.position.copy(lineEnd);
+            moon.add(sprite);
+        });
+
+        const eqGeo = new THREE.TorusGeometry(1.003, 0.002, 16, 200);
+        const eqMat = new THREE.MeshBasicMaterial({ color: 0xFFFFFF, transparent: true, opacity: 0.2 });
+        const equator = new THREE.Mesh(eqGeo, eqMat);
+        equator.rotation.x = Math.PI / 2;
+        moon.add(equator);
+
+        // Eje polar rojo eliminado a pedido: se conservan polos N/S y demás referencias.
+        
+        const labelN = createPoleLabel("N"); labelN.position.y = 1.1; moon.add(labelN);
+        const labelS = createPoleLabel("S"); labelS.position.y = -1.1; moon.add(labelS);
+
+        // Terminador solar: línea amarilla discontinua y animada sobre el gran círculo luz/sombra.
+        terminatorGroup = new THREE.Group();
+        const termPoints = [];
+        const termSegments = 320;
+        for (let i = 0; i <= termSegments; i++) {
+            const a = (i / termSegments) * Math.PI * 2;
+            termPoints.push(new THREE.Vector3(Math.cos(a) * 1.012, Math.sin(a) * 1.012, 0));
+        }
+        const termGeometry = new THREE.BufferGeometry().setFromPoints(termPoints);
+        const termMaterial = new THREE.LineDashedMaterial({ color: 0xFFD400, dashSize: 0.045, gapSize: 0.026, transparent: true, opacity: 1.0 });
+        terminatorLine = new THREE.Line(termGeometry, termMaterial);
+        terminatorLine.computeLineDistances();
+        terminatorGroup.add(terminatorLine);
+        scene.add(terminatorGroup);
+
+        const limitGeo = new THREE.TorusGeometry(1.004, 0.003, 16, 200);
+        const limitMat = new THREE.MeshBasicMaterial({ color: 0x00FFFF, transparent: true, opacity: 0.8 }); 
+        limitLine = new THREE.Mesh(limitGeo, limitMat);
+        limitLine.rotation.y = Math.PI / 2; 
+        moon.add(limitLine); 
+
+        ambientLight = new THREE.AmbientLight(0x0b0b0b, BASE_AMBIENT_INTENSITY);
+        scene.add(ambientLight);
+
+        fillLight = new THREE.HemisphereLight(0x15202c, 0x000000, BASE_FILL_INTENSITY);
+        scene.add(fillLight);
+
+        sunLight = new THREE.DirectionalLight(0xffffff, BASE_SUN_INTENSITY);
+        sunLight.position.copy(getSunDirectionFromPhase(currentPhaseData).multiplyScalar(50));
+        sunLight.castShadow = true;
+        scene.add(sunLight);
+        
+        visibleFaceLabel = document.getElementById('face-visible-label');
+        hiddenFaceLabel = document.getElementById('face-hidden-label');
+
+        updateMoonPlacement();
+        addStars();
+        updateLunarData();
+        engineReady = true;
+        finishLoaderIfReady();
+        animate();
+    }
+
+    function updateMoonPlacement() {
+        const isMobile = window.innerWidth <= 768;
+        const collapsed = document.body.classList.contains('sidebar-collapsed');
+        const offsetX = isMobile ? 0 : (collapsed ? 0.12 : 0.78);
+
+        if (moon) moon.position.x = offsetX;
+
+        if (controls) {
+            controls.target.set(offsetX, 0, 0);
+            controls.update();
+        }
+    }
+
+    function addStars() {
+        const starGeo = new THREE.BufferGeometry();
+        const count = 3000;
+        const pos = new Float32Array(count * 3);
+        for(let i=0; i<count * 3; i++) pos[i] = (Math.random() - 0.5) * 200; 
+        starGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.05, transparent: true, opacity: 0.6 })));
+    }
+
+    function updateLunarData() {
+        if (!currentPhaseData) currentPhaseData = calculateLunarData(observationDate);
+
+        const sunOrbitRadius = 50;
+        const sunDirection = getSunDirectionFromPhase(currentPhaseData);
+
+        if (sunLight) {
+            sunLight.position.copy(sunDirection.clone().multiplyScalar(sunOrbitRadius));
+            sunLight.lookAt(moon ? moon.position : new THREE.Vector3(0, 0, 0));
+        }
+
+        if (terminatorGroup && moon) {
+            terminatorGroup.position.copy(moon.position);
+            const zAxis = new THREE.Vector3(0, 0, 1);
+            terminatorGroup.quaternion.setFromUnitVectors(zAxis, sunDirection.clone().normalize());
+            terminatorGroup.visible = terminatorEnabled;
+        }
+
+        updateClockAndTelemetryUI();
+    }
+
+    function orbitCamera(deltaTheta, deltaPhi) {
+        if (!camera || !controls) return;
+        const target = controls.target.clone();
+        const offset = camera.position.clone().sub(target);
+        const spherical = new THREE.Spherical().setFromVector3(offset);
+        spherical.theta += deltaTheta;
+        spherical.phi = Math.max(0.12, Math.min(Math.PI - 0.12, spherical.phi + deltaPhi));
+        offset.setFromSpherical(spherical);
+        camera.position.copy(target.add(offset));
+        camera.lookAt(controls.target);
+        controls.update();
+        syncZoomBar();
+    }
+
+    function setCameraDistance(distance) {
+        if (!camera || !controls) return;
+        const target = controls.target.clone();
+        const dir = camera.position.clone().sub(target).normalize();
+        camera.position.copy(target.add(dir.multiplyScalar(Math.max(2.2, Math.min(14, distance)))));
+        camera.lookAt(controls.target);
+        controls.update();
+        syncZoomBar();
+    }
+
+    function zoomCamera(delta) {
+        if (!camera || !controls) return;
+        const distance = camera.position.distanceTo(controls.target);
+        setCameraDistance(distance + delta);
+    }
+
+    function resetCamera() {
+        if (!camera || !controls) return;
+        updateMoonPlacement();
+        camera.position.set(controls.target.x, 0, 8);
+        camera.lookAt(controls.target);
+        controls.update();
+        syncZoomBar();
+    }
+
+    function syncZoomBar() {
+        const bar = document.getElementById('zoom-bar');
+        if (bar && camera && controls) bar.value = camera.position.distanceTo(controls.target).toFixed(1);
+    }
+
+    function positionTerminatorLabel() {
+        const label = document.getElementById('terminator-label');
+        if (!label || !moon || !camera || !terminatorEnabled) {
+            if (label) label.style.display = 'none';
+            return;
+        }
+        label.style.display = 'block';
+        const p = moon.position.clone().add(new THREE.Vector3(0.82, -0.68, 0)).project(camera);
+        label.style.left = ((p.x * .5 + .5) * window.innerWidth) + 'px';
+        label.style.top = ((-p.y * .5 + .5) * window.innerHeight) + 'px';
+    }
+
+    function animate() {
+        requestAnimationFrame(animate);
+        if (controls) controls.update();
+        if (terminatorLine && terminatorEnabled) terminatorLine.rotation.z += 0.008;
+        updateFaceLabels();
+        positionTerminatorLabel();
+        renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+        if (!camera || !renderer) return;
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        updateMoonPlacement();
+    });
+
+    function setupInterfaceControls() {
+        const sidebar = document.getElementById('sidebar');
+        const toggle = document.getElementById('sidebar-toggle');
+        const lightRange = document.getElementById('moon-light-range');
+        const lightValue = document.getElementById('moon-light-value');
+        const prevBtn = document.getElementById('date-prev');
+        const todayBtn = document.getElementById('date-today');
+        const nextBtn = document.getElementById('date-next');
+        const dateInput = document.getElementById('phase-date-input');
+        const toggleMouse = document.getElementById('toggle-mouse');
+        const toggleKeyboard = document.getElementById('toggle-keyboard');
+        const toggleTouch = document.getElementById('toggle-touch');
+        const toggleGamepad = document.getElementById('toggle-gamepad');
+        const toggleTerminator = document.getElementById('toggle-terminator');
+        const gamepadPanel = document.getElementById('gamepad-panel');
+        const zoomBarWrap = document.getElementById('zoom-bar-wrap');
+        const zoomBar = document.getElementById('zoom-bar');
+        const languageSelect = document.getElementById('language-select');
+
+        if (sidebar && toggle) {
+            toggle.addEventListener('click', function() {
+                const collapsed = sidebar.classList.toggle('collapsed');
+                document.body.classList.toggle('sidebar-collapsed', collapsed);
+                toggle.textContent = collapsed ? '›' : '‹';
+                toggle.setAttribute('aria-expanded', String(!collapsed));
+                toggle.setAttribute('aria-label', collapsed ? 'Maximizar panel' : 'Minimizar panel');
+                updateMoonPlacement();
+            });
+        }
+
+        if (lightRange && lightValue) {
+            const applyMoonBrightness = function() {
+                const value = Number(lightRange.value);
+                const factor = value / 100;
+                lightValue.textContent = value + '%';
+                if (sunLight) sunLight.intensity = BASE_SUN_INTENSITY * factor;
+                if (ambientLight) ambientLight.intensity = BASE_AMBIENT_INTENSITY * Math.max(0.08, factor * 0.30);
+                if (fillLight) fillLight.intensity = BASE_FILL_INTENSITY * Math.max(0.08, factor * 0.24);
+            };
+            lightRange.addEventListener('input', applyMoonBrightness);
+            applyMoonBrightness();
+        }
+
+        if (prevBtn) prevBtn.addEventListener('click', function() { shiftObservationDate(-1); });
+        if (todayBtn) todayBtn.addEventListener('click', function() { setObservationDate(new Date()); });
+        if (nextBtn) nextBtn.addEventListener('click', function() { shiftObservationDate(1); });
+
+        if (dateInput) {
+            dateInput.addEventListener('change', function() {
+                if (!this.value) return;
+                const parsed = new Date(this.value + 'T12:00:00');
+                if (!isNaN(parsed.getTime())) setObservationDate(parsed);
+            });
+        }
+
+        function setToggle(btn, value) { if (btn) btn.classList.toggle('active', value); }
+        if (toggleMouse) toggleMouse.addEventListener('click', function(){ mouseEnabled=!mouseEnabled; setToggle(toggleMouse,mouseEnabled); });
+        if (toggleKeyboard) toggleKeyboard.addEventListener('click', function(){ keyboardEnabled=!keyboardEnabled; setToggle(toggleKeyboard,keyboardEnabled); });
+        if (toggleTouch) toggleTouch.addEventListener('click', function(){ touchEnabled=!touchEnabled; setToggle(toggleTouch,touchEnabled); });
+        if (toggleGamepad) toggleGamepad.addEventListener('click', function(){
+            gamepadEnabled=!gamepadEnabled; setToggle(toggleGamepad,gamepadEnabled);
+            if (gamepadPanel) gamepadPanel.classList.toggle('hidden',!gamepadEnabled);
+            if (zoomBarWrap) zoomBarWrap.classList.toggle('hidden',!gamepadEnabled);
+        });
+        if (toggleTerminator) toggleTerminator.addEventListener('click', function(){
+            terminatorEnabled=!terminatorEnabled; setToggle(toggleTerminator,terminatorEnabled);
+            if (terminatorGroup) terminatorGroup.visible=terminatorEnabled;
+        });
+
+        if (languageSelect) languageSelect.addEventListener('change', function(){ applyLanguage(this.value); });
+
+        const bindPad = (id, fn) => { const el=document.getElementById(id); if(el) el.addEventListener('click',fn); };
+        bindPad('pad-left',()=>orbitCamera(-0.14,0));
+        bindPad('pad-right',()=>orbitCamera(0.14,0));
+        bindPad('pad-up',()=>orbitCamera(0,-0.12));
+        bindPad('pad-down',()=>orbitCamera(0,0.12));
+        bindPad('pad-zoom-in',()=>zoomCamera(-0.65));
+        bindPad('pad-zoom-out',()=>zoomCamera(0.65));
+        bindPad('pad-reset',resetCamera);
+        if (zoomBar) zoomBar.addEventListener('input',function(){ setCameraDistance(Number(this.value)); });
+
+        const blockInput = function(e) {
+            const isTouch = e.pointerType === 'touch' || e.type.indexOf('touch') === 0;
+            const isMouse = e.pointerType === 'mouse' || (!e.pointerType && !isTouch);
+            if ((isTouch && !touchEnabled) || (isMouse && !mouseEnabled)) {
+                e.preventDefault(); e.stopImmediatePropagation();
+            }
+        };
+        if (renderer && renderer.domElement) {
+            ['pointerdown','pointermove','pointerup','touchstart','touchmove','touchend'].forEach(type=>renderer.domElement.addEventListener(type,blockInput,{capture:true,passive:false}));
+            renderer.domElement.addEventListener('wheel',function(e){ if(!mouseEnabled){e.preventDefault();e.stopImmediatePropagation();} },{capture:true,passive:false});
+        }
+
+        window.addEventListener('keydown', function(e){
+            if (!keyboardEnabled) return;
+            const tag=(document.activeElement&&document.activeElement.tagName)||'';
+            if (tag==='INPUT'||tag==='SELECT') return;
+            const step=.10;
+            if(e.key==='ArrowLeft'){orbitCamera(-step,0);e.preventDefault();}
+            else if(e.key==='ArrowRight'){orbitCamera(step,0);e.preventDefault();}
+            else if(e.key==='ArrowUp'){orbitCamera(0,-step);e.preventDefault();}
+            else if(e.key==='ArrowDown'){orbitCamera(0,step);e.preventDefault();}
+            else if(e.key==='+'||e.key==='='){zoomCamera(-.55);e.preventDefault();}
+            else if(e.key==='-'||e.key==='_'){zoomCamera(.55);e.preventDefault();}
+            else if(e.key.toLowerCase()==='r'){resetCamera();e.preventDefault();}
+        });
+
+        syncZoomBar();
+        applyLanguage('es');
+        updateObservationControlsUI();
+    }
+
+    function setLoaderFailure(message) {
+        fatalBootError = true;
+        const loader = document.getElementById('loader');
+        if (loader) {
+            loader.style.display = 'flex';
+            loader.style.opacity = '1';
+        }
+        const loaderText = loader ? loader.querySelector('.loader-text') : null;
+        if (loaderText) {
+            loaderText.textContent = message;
+            loaderText.style.color = '#FF0000';
+            loaderText.style.maxWidth = '80vw';
+            loaderText.style.textAlign = 'center';
+            loaderText.style.lineHeight = '1.6';
+        }
+        const bar = document.getElementById('load-bar');
+        if (bar) bar.style.width = '100%';
+    }
+
+    function loadClassicScript(url) {
+        return new Promise(function(resolve, reject) {
+            const s = document.createElement('script');
+            s.src = url;
+            s.async = true;
+            s.onload = function() { resolve(url); };
+            s.onerror = function() {
+                s.remove();
+                reject(new Error('No se pudo cargar ' + url));
+            };
+            document.head.appendChild(s);
+        });
+    }
+
+    function loadWithFallback(urls, testFn) {
+        let index = 0;
+        function next() {
+            if (testFn()) return Promise.resolve();
+            if (index >= urls.length) return Promise.reject(new Error('Se agotaron las fuentes de compatibilidad.'));
+            const url = urls[index++];
+            return loadClassicScript(url).then(function() {
+                if (testFn()) return;
+                return next();
+            }).catch(function() {
+                return next();
+            });
+        }
+        return next();
+    }
+
+    function bootCrossBrowser() {
+        const threeSources = [
+            'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
+            'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js',
+            'https://unpkg.com/three@0.128.0/build/three.min.js'
+        ];
+        const orbitSources = [
+            'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js',
+            'https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js'
+        ];
+
+        loadWithFallback(threeSources, function() { return typeof window.THREE !== 'undefined'; })
+            .then(function() {
+                return loadWithFallback(orbitSources, function() {
+                    return typeof window.THREE !== 'undefined' && typeof window.THREE.OrbitControls === 'function';
+                });
+            })
+            .then(function() {
+                initEngine();
+                setupInterfaceControls();
+            })
+            .catch(function(err) {
+                console.error(err);
+                setLoaderFailure('NO SE PUDO INICIAR LUNA.3D — ' + (err && err.message ? err.message : 'ERROR DESCONOCIDO'));
+            });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootCrossBrowser, { once: true });
+    } else {
+        bootCrossBrowser();
+    }
+
+    setInterval(function(){ if (typeof window.THREE !== 'undefined' && scene && camera) updateLunarData(); }, 5000); 
+</script>
+</body>
+</html>
